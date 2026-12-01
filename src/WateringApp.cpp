@@ -3,25 +3,23 @@
 #include "AppConfig.h"
 #include "BLE_server.h"
 
-WateringApp::WateringApp() : sensors_(config_, pump_), mqtt_(config_) {}
+WateringApp::WateringApp() : decisions_(config_), mqtt_(config_) {}
 
 void WateringApp::begin() {
     Serial.begin(9600);
     delay(500);
     Serial.println("=== He Thong Tuoi Tu Dong ===");
 
-    // Chân bơm luôn về LOW kể cả khi khởi tạo module thất bại.
-    pinMode(AppConfig::kPumpPin, OUTPUT);
-    digitalWrite(AppConfig::kPumpPin, LOW);
-    if (!config_.begin() || !pump_.begin()) {
-        Serial.println("[App] Khong khoi tao duoc config/pump; dung he thong.");
+    if (!config_.begin()) {
+        Serial.println("[App] Khong khoi tao duoc config; dung he thong.");
         return;
     }
 
     ble_server_init(config_);
+    const bool radioReady = RadioLink::begin(true);
     mqtt_.begin();
-    if (!sensors_.begin()) {
-        Serial.println("[App] Khong khoi tao duoc sensor; dung he thong.");
+    if (!radioReady || !decisions_.begin()) {
+        Serial.println("[App] Kiem tra radio/decision.");
         return;
     }
     ready_ = true;
@@ -69,7 +67,7 @@ void WateringApp::tick() {
     }
 
     TelemetrySnapshot sample;
-    if (sensors_.pollTelemetry(sample)) {
+    if (decisions_.pollTelemetry(sample)) {
         latestTelemetry_ = sample;
         hasTelemetry_ = true;
         telemetryPending_ = true;
@@ -81,7 +79,7 @@ void WateringApp::tick() {
     }
 
     PumpSnapshot pumpState;
-    while (pump_.pollState(pumpState)) {
+    while (decisions_.pollPumpState(pumpState)) {
         latestPump_ = pumpState;
         hasPump_ = true;
         pumpPending_ = true;

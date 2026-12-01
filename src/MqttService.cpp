@@ -62,6 +62,9 @@ void MqttService::begin() {
     }
 
     WiFi.mode(WIFI_STA);
+    WiFi.onEvent([](WiFiEvent_t) {
+        Serial.printf("[Wi-Fi] Hotspot channel=%d\n", WiFi.channel());
+    }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
     WiFi.setAutoReconnect(true);
     WiFi.begin(MqttSettings::kWifiSsid, MqttSettings::kWifiPassword);
     lastWifiAttemptMs_ = millis();
@@ -130,9 +133,11 @@ bool MqttService::publishTelemetry(const TelemetrySnapshot &sample) {
             snprintf(payload, sizeof(payload),
                      "{\"v\":1,\"uptimeMs\":%lu,\"valid\":true,\"temperatureC\":%.1f,"
                      "\"airHumidityPct\":%.1f,\"soilMoisturePct\":%.1f,\"soilRaw\":%d,"
+                     "\"simulated\":%s,"
                      "\"pumpCommandMs\":%lu,\"noWaterFailCount\":%d,\"noWaterAlert\":%s}",
                      (unsigned long)sample.uptimeMs, sample.temperatureC, sample.airHumidityPct,
-                     sample.soilMoisturePct, sample.soilRaw, (unsigned long)sample.pumpCommandMs,
+                     sample.soilMoisturePct, sample.soilRaw,
+                     sample.simulated ? "true" : "false", (unsigned long)sample.pumpCommandMs,
                      sample.noWaterFailCount, sample.noWaterAlert ? "true" : "false");
     } else {
         length = snprintf(payload, sizeof(payload),

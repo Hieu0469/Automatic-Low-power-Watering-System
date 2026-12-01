@@ -22,6 +22,8 @@ class PumpController {
     bool pollState(PumpSnapshot &state);
 
   private:
+    /** @brief Đổi GPIO bơm và đèn báo cùng lúc theo trạng thái thực tế. */
+    void setOutputs(bool on);
     static void taskEntry(void *context);
     void run();
     void enqueueState(const PumpSnapshot &state);

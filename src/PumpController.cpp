@@ -4,7 +4,8 @@
 
 bool PumpController::begin() {
     pinMode(AppConfig::kPumpPin, OUTPUT);
-    digitalWrite(AppConfig::kPumpPin, LOW);
+    pinMode(AppConfig::kPumpIndicatorPin, OUTPUT);
+    setOutputs(false);
 
     requestQueue_ = xQueueCreate(1, sizeof(uint32_t));
     resultQueue_ = xQueueCreate(1, sizeof(uint32_t));
@@ -19,6 +20,11 @@ bool PumpController::begin() {
         return false;
     }
     return true;
+}
+
+void PumpController::setOutputs(bool on) {
+    digitalWrite(AppConfig::kPumpPin, on ? HIGH : LOW);
+    digitalWrite(AppConfig::kPumpIndicatorPin, on ? HIGH : LOW);
 }
 
 void PumpController::request(uint32_t durationMs) {
@@ -51,24 +57,32 @@ void PumpController::taskEntry(void *context) {
 
 void PumpController::run() {
     uint32_t wateringCount = 0;
+    uint32_t durationMs = 0;
+    bool pending = false;
     for (;;) {
-        uint32_t durationMs = 0;
-        if (xQueueReceive(requestQueue_, &durationMs, portMAX_DELAY) != pdTRUE)
+        if (!pending && xQueueReceive(requestQueue_, &durationMs, portMAX_DELAY) != pdTRUE)
             continue;
+        pending = false;
         if (durationMs < AppConfig::kMinPumpTimeMs || durationMs > AppConfig::kMaxWaterTimeMs) {
-            digitalWrite(AppConfig::kPumpPin, LOW);
+            setOutputs(false);
             Serial.println("[Pump] Khong can tuoi.");
             continue;
         }
 
         Serial.printf("[Pump] Bat %lu ms\n", (unsigned long)durationMs);
-        digitalWrite(AppConfig::kPumpPin, HIGH);
+        setOutputs(true);
         enqueueState(PumpSnapshot{true, wateringCount, millis()});
-        vTaskDelay(pdMS_TO_TICKS(durationMs));
-        digitalWrite(AppConfig::kPumpPin, LOW);
+        const uint32_t started = millis();
+        // A new request wakes the pump immediately, including a stop after sensor failure.
+        uint32_t replacement;
+        pending = xQueueReceive(requestQueue_, &replacement, pdMS_TO_TICKS(durationMs)) == pdTRUE;
+        durationMs = millis() - started;
+        setOutputs(false);
         ++wateringCount;
         enqueueState(PumpSnapshot{false, wateringCount, millis()});
         xQueueOverwrite(resultQueue_, &durationMs);
+        if (pending)
+            durationMs = replacement;
         Serial.println("[Pump] Tat.");
     }
 }
