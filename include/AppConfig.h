@@ -6,6 +6,7 @@
 namespace AppConfig {
 constexpr uint8_t kDhtPin = 15;
 constexpr uint8_t kPumpPin = 4;
+constexpr uint8_t kPumpIndicatorPin = 2; ///< Đèn tích hợp trên ESP32 Dev, mức HIGH là sáng.
 constexpr uint32_t kSensorIntervalMs = 10000;
 constexpr uint32_t kMaxWaterTimeMs = 1500;
 constexpr uint32_t kMinPumpTimeMs = 500;

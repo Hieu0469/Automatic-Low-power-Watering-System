@@ -1,41 +1,15 @@
 #pragma once
-
-#include <Arduino.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/queue.h>
-
+#include "AppConfig.h"
 #include "DHT22.h"
 #include "SoilSensor.h"
-#include "TankMonitor.h"
-#include "Telemetry.h"
-#include "WateringPolicy.h"
-
-class ConfigService;
-class PumpController;
-
-/** @brief Sở hữu tác vụ đọc cảm biến và tạo lệnh tưới/telemetry. */
+#include "RadioLink.h"
+/** @brief Reads both sensors independently and records their validity flags. */
 class SensorService {
   public:
-    SensorService(ConfigService &config, PumpController &pump);
-
-    /** @brief Khởi tạo cảm biến, queue và task đo mỗi 10 giây. */
-    bool begin();
-
-    /** @brief Lấy snapshot mới nhất để app phát BLE/MQTT. */
-    bool pollTelemetry(TelemetrySnapshot &sample);
+    void begin();
+    RadioFrame read();
 
   private:
-    static void taskEntry(void *context);
-    void run();
-    void publishInvalid(const char *reason, int soilRaw);
-
-    ConfigService &config_;
-    PumpController &pump_;
-    DHT22Driver dht_;
+    DHT22Driver dht_{AppConfig::kDhtPin};
     SoilSensor soil_;
-    WateringPolicy wateringPolicy_;
-    TankMonitor tankMonitor_;
-    QueueHandle_t telemetryQueue_ = nullptr;
-    TaskHandle_t taskHandle_ = nullptr;
-    float filteredSoilPct_ = NAN;
 };

@@ -4,8 +4,7 @@
 
 #include "ConfigService.h"
 #include "MqttService.h"
-#include "PumpController.h"
-#include "SensorService.h"
+#include "WateringDecision.h"
 #include "Telemetry.h"
 
 /** @brief Điều phối các module và chuyển snapshot từ task sang BLE/MQTT. */
@@ -24,8 +23,7 @@ class WateringApp {
     void serviceBle();
 
     ConfigService config_;
-    PumpController pump_;
-    SensorService sensors_;
+    WateringDecision decisions_;
     MqttService mqtt_;
     TelemetrySnapshot latestTelemetry_;
     PumpSnapshot latestPump_;

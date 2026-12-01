@@ -6,17 +6,13 @@ Sơ đồ module firmware và vị trí đặt breakpoint: [STRUCTURE.md](STRUCT
 
 ```mermaid
 flowchart LR
-    S[ESP32 firmware] -- "MQTT/TCP :1883" --> B[MQTT broker]
+    S[ESP32 motor] -- "MQTT/TCP :1883" --> B[MQTT broker]
     D[Dashboard trên laptop] -- "MQTT/WebSocket :9001" --> B
     B -- "config/set" --> S
     S -- "telemetry, pump/state, status, config/state, config/ack" --> B
 ```
 
-Firmware hiện tại vẫn là **một ESP32** đọc DHT22, đọc độ ẩm đất và điều khiển
-bơm. MQTT được thêm vào firmware này. Khi tách thành ESP32 A/B theo sơ đồ BTL,
-giữ nguyên hợp đồng topic bên dưới; A có thể phát telemetry, còn B phát
-`pump/state` và nhận `config/set`. Việc chuyển dữ liệu giữa A và B qua ESP-NOW
-thuộc phần việc riêng.
+ESP32 Dev gửi số đo cho S3 qua ESP-NOW. S3 gửi lệnh tưới về Dev, rồi nhận trạng thái GPIO4 thực tế từ Dev. S3 cung cấp các topic MQTT cho dashboard. Xem [sơ đồ hai bo](STRUCTURE.md).
 
 ESP32 dùng MQTT qua TCP. Trình duyệt không kết nối cổng TCP 1883 trực tiếp;
 dashboard dùng MQTT qua WebSocket. Cả hai phải nối **cùng một broker**.
@@ -57,7 +53,7 @@ dashboard dùng MQTT qua WebSocket. Cả hai phải nối **cùng một broker**
    }
    ```
 
-3. Build và nạp: `pio run -e esp32dev` rồi `pio run -e esp32dev -t upload`.
+3. Build và nạp: `pio run -e esp32_motor` rồi `pio run -e esp32_motor -t upload`.
    `platformio.ini` dùng partition `min_spiffs.csv` vì firmware BLE + Wi-Fi +
    MQTT lớn hơn phân vùng app mặc định. Board cần 4 MB flash.
 
@@ -80,7 +76,7 @@ dashboard dùng MQTT qua WebSocket. Cả hai phải nối **cùng một broker**
 | --- | --- | --- | --- |
 | `watering/<id>/status` | ESP32 → dashboard | Có | `online` hoặc Last Will `offline` |
 | `watering/<id>/telemetry` | ESP32 → dashboard | Có | JSON kết quả chu kỳ đọc cảm biến |
-| `watering/<id>/pump/state` | ESP32 → dashboard | Có | JSON trạng thái chân bơm, số lần tưới |
+| `watering/<id>/pump/state` | S3 → dashboard | Có | JSON trạng thái GPIO4 do Dev báo về, số lần tưới |
 | `watering/<id>/config/state` | ESP32 → dashboard | Có | JSON 9 hàm membership và 27 luật |
 | `watering/<id>/config/set` | dashboard → ESP32 | **Không** | JSON action `get`, `set`, `reset` |
 | `watering/<id>/config/ack` | ESP32 → dashboard | Không | JSON ACK cùng `requestId` |
@@ -91,12 +87,16 @@ Telemetry hợp lệ, phát sau mỗi chu kỳ đo (mặc định 10 giây):
 {"v":1,"uptimeMs":30123,"valid":true,"temperatureC":28.4,"airHumidityPct":63.1,"soilMoisturePct":37.2,"soilRaw":2205,"pumpCommandMs":750,"noWaterFailCount":0,"noWaterAlert":false}
 ```
 
-`pumpCommandMs` là **lệnh** của chu kỳ, không khẳng định bơm đang bật. Trạng thái
+`pumpCommandMs` là **lệnh S3 gửi cho Dev** trong chu kỳ, không khẳng định bơm đã chạy. Trạng thái
 thật ở `pump/state`:
 
 ```json
 {"v":1,"uptimeMs":30135,"pumpOn":true,"wateringCount":3}
 ```
+
+Khi dùng script mô phỏng cảm biến, telemetry hợp lệ có thêm `"simulated":true`.
+S3 gửi xung thử 1000 ms cho đất giả khô và 0 ms cho đất giả ướt. Với số đo
+cảm biến thật, S3 dùng luật fuzzy như bình thường.
 
 `wateringCount` tăng sau khi một xung bơm kết thúc và hiện đếm từ lần boot
 gần nhất. `uptimeMs` là thời gian từ lúc ESP32 boot, không phải giờ thực tế.

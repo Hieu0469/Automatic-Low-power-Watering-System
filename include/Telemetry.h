@@ -14,6 +14,7 @@ struct TelemetrySnapshot {
     int noWaterFailCount = 0;
     uint32_t uptimeMs = 0;
     bool sensorValid = false;
+    bool simulated = false; ///< true khi số đo đến từ script Serial trên Dev.
     bool noWaterAlert = false;
     const char *error = "none"; ///< Chuỗi hằng: none, soil, dht, fuzzy.
 };

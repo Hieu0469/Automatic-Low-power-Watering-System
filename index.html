@@ -792,6 +792,7 @@ const mqttDashboard=new DashboardMqtt({
     }
     renderSensorData(sample.temperatureC,sample.airHumidityPct,
       sample.soilMoisturePct,sample.pumpCommandMs,sample.noWaterFailCount);
+    if(sample.simulated) log('Số đo đang được mô phỏng từ USB Serial trên Dev','info');
     if(sample.noWaterAlert&&!alertActive) handleAlert('NO_WATER');
     if(lastMqttPumpState) renderPumpState(lastMqttPumpState);
   },
